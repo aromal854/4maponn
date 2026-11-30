@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Day 1: Step Into Your Dreams ✨</title>
+    <!-- Tailwind CSS for responsive layout & utilities -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Canvas Confetti for celebratory win screen -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Playfair Display -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-cream: #FFFDF9;
+            --rose-soft: #FFE4E6;
+            --rose-accent: #F43F5E;
+            --gold-warm: #F59E0B;
+            --gold-light: #FEF3C7;
+            --slate-dark: #1E293B;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(145deg, #FFF5F7 0%, #FFFBEB 50%, #F0F9FF 100%);
+            min-height: 100dvh;
+            margin: 0;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--slate-dark);
+        }
+
+        .font-serif-elegant {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Floating Ambient Particles */
+        .ambient-particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 0;
+            animation: floatUp linear infinite;
+            opacity: 0.6;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(105vh) rotate(0deg) scale(0.8);
+                opacity: 0;
+            }
+            15% { opacity: 0.7; }
+            85% { opacity: 0.7; }
+            100% {
+                transform: translateY(-10vh) rotate(360deg) scale(1.1);
+                opacity: 0;
+            }
+        }
+
+        /* Screen Transition Management */
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 440px;
+            padding: 1.25rem;
+            z-index: 10;
+            animation: fadeSlideIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .screen.active {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(18px) scale(0.97);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* Maze Tile Styling */
+        .maze-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            width: 100%;
+            max-width: 310px;
+            aspect-ratio: 1 / 1;
+            padding: 0.85rem;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 1.75rem;
+            border: 2px solid rgba(251, 191, 36, 0.35);
+            box-shadow: 0 20px 40px -15px rgba(244, 63, 94, 0.14), 0 8px 20px -6px rgba(245, 158, 11, 0.1);
+            position: relative;
+        }
+
+        .tile {
+            border-radius: 1.15rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            font-size: 1.65rem;
+        }
+
+        /* Path Tile */
+        .tile-path {
+            background: linear-gradient(145deg, #FFFFFF, #FFF8F1);
+            border: 2px solid #FDE68A;
+            box-shadow: 0 4px 10px rgba(245, 158, 11, 0.08);
+            cursor: pointer;
+        }
+
+        .tile-path:active {
+            transform: scale(0.93);
+        }
+
+        /* Valid Next Step Highlight */
+        .tile-hint {
+            border-color: #FB7185;
+            box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.22), 0 6px 14px rgba(244, 63, 94, 0.15);
+            animation: pulseHint 1.8s infinite ease-in-out;
+        }
+
+        @keyframes pulseHint {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+
+        /* Wall / Decorative Block Tile */
+        .tile-wall {
+            background: linear-gradient(145deg, #F8FAFC, #F1F5F9);
+            border: 1.5px dashed #CBD5E1;
+            opacity: 0.72;
+        }
+
+        /* Visited Tile Trail */
+        .tile-visited {
+            background: linear-gradient(145deg, #FFF1F2, #FFE4E6);
+            border-color: #FDA4AF;
+        }
+
+        /* Goal Tile */
+        .tile-goal {
+            background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
+            border: 2.5px solid #F59E0B;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
+            cursor: pointer;
+        }
+
+        /* Corporate Girl Protagonist Bounce */
+        .protagonist-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            animation: hopIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 5;
+        }
+
+        @keyframes hopIn {
+            0% { transform: scale(0.6) translateY(8px); }
+            60% { transform: scale(1.12) translateY(-4px); }
+            100% { transform: scale(1) translateY(0); }
+        }
+
+        /* Bump Shake for Invalid Move */
+        .shake-bump {
+            animation: bumpShake 0.32s ease-in-out;
+        }
+
+        @keyframes bumpShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-3px); }
+        }
+
+        /* D-Pad Buttons */
+        .dpad-btn {
+            width: 58px;
+            height: 58px;
+            border-radius: 1.15rem;
+            background: linear-gradient(145deg, #FFFFFF, #FFF1F2);
+            border: 2px solid #FECDD3;
+            box-shadow: 0 6px 14px rgba(244, 63, 94, 0.12), inset 0 2px 0 #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #E11D48;
+            font-size: 1.35rem;
+            font-weight: 800;
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+
+        .dpad-btn:active {
+            transform: scale(0.91) translateY(2px);
+            background: #FFE4E6;
+            box-shadow: 0 2px 6px rgba(244, 63, 94, 0.15);
+        }
+
+        /* Primary CTA Button Glow */
+        .btn-glow {
+            background: linear-gradient(135deg, #F43F5E 0%, #FB7185 50%, #F59E0B 100%);
+            background-size: 200% 200%;
+            animation: gradientShift 4s ease infinite;
+            box-shadow: 0 12px 26px -6px rgba(244, 63, 94, 0.45);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+
+        .btn-glow:active {
+            transform: scale(0.96);
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Photo Frame Styling */
+        .photo-frame {
+            position: relative;
+            border-radius: 1.5rem;
+            padding: 8px;
+            background: linear-gradient(135deg, #FDE68A, #FECDD3, #FDE68A);
+            box-shadow: 0 20px 38px -12px rgba(244, 63, 94, 0.25);
+        }
+
+        .couple-photo {
+            width: 100%;
+            height: 290px;
+            object-fit: cover;
+            object-position: top center;
+            border-radius: 1.15rem;
+            display: block;
+            background-color: #FFF1F2;
+        }
+
+        /* Toast notification */
+        .toast-msg {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: rgba(30, 41, 59, 0.92);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            z-index: 50;
+            opacity: 0;
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .toast-msg.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient Floating Sparkles & Hearts Container -->
+    <div id="ambient-layer" aria-hidden="true"></div>
+
+    <!-- Toast Feedback -->
+    <div id="toast" class="toast-msg">Follow the glowing path to your office! ✨</div>
+
+    <!-- =====================================================================
+         SCREEN 1: 4-STEP CORPORATE MAZE GAME
+    ====================================================================== -->
+    <main id="screen-game" class="screen active">
+        <!-- Header Badge -->
+        <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100/90 border border-amber-300 text-amber-800 text-xs font-bold tracking-wide uppercase mb-2.5 shadow-sm">
+            <span>💼</span> New Chapter Begins
+        </div>
+
+        <h1 class="font-serif-elegant text-2xl sm:text-3xl font-bold text-center text-slate-800 leading-tight mb-1.5">
+            Day 1: Step Into Your Dreams ✨
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-600 text-center max-w-xs mb-4">
+            Guide our corporate star through 4 quick steps to reach her dream office!
+        </p>
+
+        <!-- Step Progress Pill -->
+        <div class="w-full max-w-[310px] flex items-center justify-between bg-white/80 backdrop-blur-sm border border-rose-100 rounded-2xl px-4 py-2 mb-4 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500">Journey Progress</span>
+            <div class="flex items-center gap-1.5" id="step-dots">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 transition-all"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-200 transition-all"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-200 transition-all"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-200 transition-all"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-300 transition-all"></span>
+            </div>
+            <span id="step-counter" class="text-xs font-extrabold text-rose-600">0 / 4</span>
+        </div>
+
+        <!-- 3x3 Tiny Maze Grid (4 steps from Start [0,0] to Goal [2,2]) -->
+        <div id="maze-board" class="maze-grid mb-5" role="grid" aria-label="Corporate Day 1 Maze">
+            <!-- Tiles rendered dynamically by JS -->
+        </div>
+
+        <!-- Touch / Click Controls -->
+        <div class="flex flex-col items-center gap-1.5 w-full">
+            <p class="text-[11px] font-medium text-slate-400 mb-1">Tap arrows, swipe, or tap the glowing tile</p>
+            <button type="button" class="dpad-btn" onclick="handleMove(-1, 0)" aria-label="Move Up">↑</button>
+            <div class="flex items-center gap-3">
+                <button type="button" class="dpad-btn" onclick="handleMove(0, -1)" aria-label="Move Left">←</button>
+                <button type="button" class="dpad-btn" onclick="handleMove(1, 0)" aria-label="Move Down">↓</button>
+                <button type="button" class="dpad-btn" onclick="handleMove(0, 1)" aria-label="Move Right">→</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         SCREEN 2: WIN / CONGRATULATIONS SCREEN
+    ====================================================================== -->
+    <section id="screen-win" class="screen">
+        <div class="w-full bg-white/90 backdrop-blur-md rounded-3xl border-2 border-amber-200 p-6 sm:p-8 shadow-xl text-center relative overflow-hidden">
+            <!-- Decorative Top Glow -->
+            <div class="absolute -top-12 -right-12 w-32 h-32 bg-amber-200/40 rounded-full blur-2xl pointer-events-none"></div>
+            <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-rose-200/40 rounded-full blur-2xl pointer-events-none"></div>
+
+            <!-- Corporate Queen Illustration Badge -->
+            <div class="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-tr from-amber-100 to-rose-100 border-4 border-white shadow-lg flex items-center justify-center relative">
+                <span class="text-5xl" role="img" aria-label="Corporate Girl">👩‍💼</span>
+                <span class="absolute -top-1 -right-1 text-2xl animate-bounce">✨</span>
+                <span class="absolute -bottom-1 -left-1 text-xl">🏢</span>
+            </div>
+
+            <div class="inline-block px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold mb-3">
+                🎯 Destination Reached!
+            </div>
+
+            <h2 class="font-serif-elegant text-2xl sm:text-3xl font-bold text-slate-800 leading-snug mb-3">
+                Congratulations on your new job! 🎉
+            </h2>
+
+            <p class="text-base sm:text-lg font-medium text-slate-600 leading-relaxed mb-7 px-1">
+                Your first day will be the first step to your dreams.
+            </p>
+
+            <!-- Glowing Next Page CTA -->
+            <button type="button" onclick="showSurpriseScreen()" class="btn-glow w-full py-4 px-6 rounded-2xl text-white font-bold text-base sm:text-lg tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+                <span>Tap for a Special Surprise</span>
+                <span class="text-xl">💌</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         SCREEN 3: ROMANTIC SURPRISE REVEAL PAGE
+    ====================================================================== -->
+    <section id="screen-surprise" class="screen">
+        <div class="w-full bg-white/95 backdrop-blur-md rounded-3xl border-2 border-rose-200 p-5 sm:p-6 shadow-2xl text-center relative">
+            
+            <!-- Cute Header Ribbon -->
+            <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold mb-3.5">
+                <span>💖</span> Just For You
+            </div>
+
+            <!-- Framed Couple Photo -->
+            <div class="photo-frame mb-5">
+                <img 
+                    id="couple-img"
+                    src="./IMG-20251107-WA0020.jpg" 
+                    alt="Us together outdoors in greenery" 
+                    class="couple-photo"
+                />
+                <div id="couple-svg-fallback" class="couple-photo hidden items-center justify-center bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-50 overflow-hidden" aria-label="Keepsake illustration of ARM and her outdoors in greenery">
+                    <svg viewBox="0 0 400 320" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Couple sitting outdoors among green leaves">
+                        <!-- Sky & Sun Glow -->
+                        <rect width="400" height="320" fill="#ECFDF5"/>
+                        <circle cx="320" cy="68" r="42" fill="#FEF08A" opacity="0.75"/>
+                        <!-- Lush Greenery Backdrop -->
+                        <circle cx="55" cy="70" r="68" fill="#16A34A" opacity="0.88"/>
+                        <circle cx="135" cy="48" r="76" fill="#22C55E" opacity="0.82"/>
+                        <circle cx="220" cy="42" r="70" fill="#15803D" opacity="0.85"/>
+                        <circle cx="315" cy="52" r="78" fill="#16A34A" opacity="0.8"/>
+                        <circle cx="380" cy="85" r="64" fill="#4ADE80" opacity="0.72"/>
+                        <circle cx="32" cy="175" r="58" fill="#15803D" opacity="0.85"/>
+                        <circle cx="365" cy="180" r="62" fill="#16A34A" opacity="0.82"/>
+                        <!-- Stone Bench / Ledge -->
+                        <rect x="25" y="222" width="350" height="24" rx="8" fill="#94A3B8"/>
+                        <rect x="35" y="246" width="330" height="74" fill="#64748B"/>
+                        <!-- Left Partner (ARM) -->
+                        <path d="M95 224C95 182 122 162 154 162C186 162 212 182 212 224Z" fill="#F5F5F4" stroke="#E7E5E4" stroke-width="2"/>
+                        <path d="M108 224L118 292H198L206 224Z" fill="#57534E"/>
+                        <circle cx="156" cy="122" r="32" fill="#8D5524"/>
+                        <!-- Beard & Hair for ARM -->
+                        <path d="M124 122C124 146 138 158 156 158C174 158 188 146 188 122C184 136 172 146 156 146C140 146 128 136 124 122Z" fill="#1C1917"/>
+                        <path d="M122 114C120 88 138 74 160 76C180 78 192 92 188 112C180 100 166 96 152 98C138 100 128 106 122 114Z" fill="#1C1917"/>
+                        <circle cx="145" cy="120" r="3.2" fill="#1C1917"/>
+                        <circle cx="167" cy="120" r="3.2" fill="#1C1917"/>
+                        <path d="M148 134C153 139 160 139 165 134" stroke="#FDE68A" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                        <!-- Right Partner (Corporate Girl) -->
+                        <path d="M214 224C214 186 238 168 268 168C298 168 320 186 320 224Z" fill="#FCE7F3" stroke="#FBCFE8" stroke-width="2"/>
+                        <path d="M226 176L238 224H298L310 176L294 170L268 192L242 170Z" fill="#475569"/>
+                        <path d="M225 224L232 294H304L310 224Z" fill="#475569"/>
+                        <!-- Long Hair & Face -->
+                        <path d="M236 124C234 158 232 186 240 206H298C304 184 302 156 298 124Z" fill="#1E293B"/>
+                        <circle cx="268" cy="130" r="29" fill="#8D5524"/>
+                        <path d="M239 124C240 98 256 88 272 90C288 92 298 104 297 124C288 112 276 108 264 110C252 112 245 117 239 124Z" fill="#1E293B"/>
+                        <circle cx="258" cy="129" r="3" fill="#1E293B"/>
+                        <circle cx="278" cy="129" r="3" fill="#1E293B"/>
+                        <path d="M259 141C264 147 272 147 277 141" stroke="#FFF1F2" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                        <!-- Gentle Hand Holding Cheek -->
+                        <ellipse cx="232" cy="144" rx="13" ry="9" transform="rotate(-18 232 144)" fill="#8D5524"/>
+                        <!-- Foreground Leaves -->
+                        <circle cx="42" cy="295" r="44" fill="#16A34A"/>
+                        <circle cx="365" cy="292" r="48" fill="#15803D"/>
+                    </svg>
+                </div>
+                <!-- Subtle Corner Heart Badge -->
+                <div class="absolute -bottom-3 right-4 bg-white px-3 py-1 rounded-full shadow-md border border-rose-100 text-xs font-bold text-rose-500 flex items-center gap-1">
+                    <span>ARM</span> <span>❤️</span>
+                </div>
+            </div>
+
+            <!-- Heartfelt Message -->
+            <div class="bg-gradient-to-b from-rose-50/80 to-amber-50/60 rounded-2xl p-4 sm:p-5 border border-rose-100 mb-5">
+                <p class="font-serif-elegant italic text-lg sm:text-xl text-slate-800 leading-relaxed mb-2.5">
+                    "In your dreams, don't forget about me...<br>
+                    Please include me too in your dreams."
+                </p>
+                <p class="text-base sm:text-lg font-extrabold text-rose-600 tracking-wide">
+                    With love, ARM ❤️
+                </p>
+            </div>
+
+            <!-- Bottom Actions: Play Again & Share -->
+            <div class="flex items-center gap-2.5">
+                <button type="button" onclick="resetGame()" class="flex-1 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition active:scale-95 cursor-pointer">
+                    ↻ Play Again
+                </button>
+                <button type="button" onclick="shareOnWhatsApp()" class="flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm shadow-md shadow-emerald-200 transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>Share</span> <span>💬</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        /**
+         * 3x3 Corporate Maze Configuration
+         * Path takes exactly 4 steps:
+         * Step 0 (Start): (0,0) -> Home / Ready
+         * Step 1: (0,1) -> Morning Coffee ☕
+         * Step 2: (1,1) -> Laptop & ID Badge 💻
+         * Step 3: (1,2) -> Confidence Boost 🌟
+         * Step 4 (Goal): (2,2) -> Dream Office 🏢
+         */
+        const GRID_SIZE = 3;
+        const PATH_SEQUENCE = [
+            { r: 0, c: 0, icon: '🏠', label: 'Start' },
+            { r: 0, c: 1, icon: '☕', label: 'Coffee' },
+            { r: 1, c: 1, icon: '💻', label: 'Ready' },
+            { r: 1, c: 2, icon: '🪪', label: 'ID Pass' },
+            { r: 2, c: 2, icon: '🏢', label: 'Office' }
+        ];
+
+        // Decorative non-path tiles so the 3x3 grid feels like a cute mini-city
+        const WALL_DECOR = {
+            '0,2': '🌿',
+            '1,0': '🌷',
+            '2,0': '✨',
+            '2,1': '🪴'
+        };
+
+        let currentStepIndex = 0;
+        let isTransitioning = false;
+
+        // Initialize ambient floating hearts & sparkles
+        function initAmbientParticles() {
+            const layer = document.getElementById('ambient-layer');
+            const symbols = ['✨', '💖', '🌸', '⭐', '💼'];
+            for (let i = 0; i < 14; i++) {
+                const el = document.createElement('div');
+                el.className = 'ambient-particle';
+                el.textContent = symbols[i % symbols.length];
+                el.style.left = `${Math.random() * 94 + 3}%`;
+                el.style.fontSize = `${Math.random() * 10 + 14}px`;
+                el.style.animationDuration = `${Math.random() * 7 + 8}s`;
+                el.style.animationDelay = `${Math.random() * 6}s`;
+                layer.appendChild(el);
+            }
+        }
+
+        // Show subtle toast helper
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        // Render the 3x3 maze board
+        function renderBoard() {
+            const board = document.getElementById('maze-board');
+            board.innerHTML = '';
+
+            const playerPos = PATH_SEQUENCE[currentStepIndex];
+            const nextPos = PATH_SEQUENCE[currentStepIndex + 1] || null;
+
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const tile = document.createElement('div');
+                    const pathIdx = PATH_SEQUENCE.findIndex(p => p.r === r && p.c === c);
+                    const isPlayerHere = (playerPos.r === r && playerPos.c === c);
+                    const isNextStep = nextPos && (nextPos.r === r && nextPos.c === c);
+                    const isGoal = (r === 2 && c === 2);
+
+                    if (pathIdx !== -1) {
+                        tile.className = 'tile tile-path';
+                        if (pathIdx < currentStepIndex) {
+                            tile.classList.add('tile-visited');
+                        }
+                        if (isGoal) {
+                            tile.classList.add('tile-goal');
+                        }
+                        if (isNextStep) {
+                            tile.classList.add('tile-hint');
+                        }
+
+                        // Allow direct tapping on adjacent tiles
+                        tile.onclick = () => {
+                            const dr = r - playerPos.r;
+                            const dc = c - playerPos.c;
+                            if (Math.abs(dr) + Math.abs(dc) === 1) {
+                                handleMove(dr, dc);
+                            } else if (!isPlayerHere) {
+                                showToast('Tap the glowing step right next to her! ✨');
+                            }
+                        };
+
+                        if (isPlayerHere) {
+                            // Cute Corporate Girl SVG + Badge
+                            tile.innerHTML = `
+                                <div class="protagonist-wrap" title="Corporate Girl">
+                                    <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <!-- Hair back -->
+                                        <path d="M18 28C18 16 24 10 32 10C40 10 46 16 46 28V42C46 45 43 47 40 47H24C21 47 18 45 18 42V28Z" fill="#1E293B"/>
+                                        <!-- Blazer / Suit -->
+                                        <path d="M16 56C16 47 22 42 32 42C42 42 48 47 48 56H16Z" fill="#E11D48"/>
+                                        <!-- White Inner Shirt -->
+                                        <path d="M27 42L32 52L37 42H27Z" fill="#FFFFFF"/>
+                                        <!-- Lanyard / ID Badge -->
+                                        <rect x="35" y="47" width="6" height="8" rx="1.5" fill="#FDE047" stroke="#CA8A04" stroke-width="1"/>
+                                        <!-- Face -->
+                                        <circle cx="32" cy="28" r="11" fill="#FDBA74"/>
+                                        <!-- Front Hair Bangs -->
+                                        <path d="M21 26C21 19 26 15 32 15C38 15 43 19 43 26C39 22 35 21 32 23C28 21 24 22 21 26Z" fill="#1E293B"/>
+                                        <!-- Eyes -->
+                                        <circle cx="28.5" cy="28" r="1.5" fill="#0F172A"/>
+                                        <circle cx="35.5" cy="28" r="1.5" fill="#0F172A"/>
+                                        <!-- Rosy Cheeks -->
+                                        <circle cx="26" cy="31" r="1.8" fill="#FB7185" fill-opacity="0.6"/>
+                                        <circle cx="38" cy="31" r="1.8" fill="#FB7185" fill-opacity="0.6"/>
+                                        <!-- Happy Smile -->
+                                        <path d="M29.5 32.5C30.8 34 33.2 34 34.5 32.5" stroke="#9A3412" stroke-width="1.6" stroke-linecap="round"/>
+                                        <!-- Tiny Briefcase -->
+                                        <rect x="44" y="48" width="11" height="8" rx="2" fill="#92400E"/>
+                                        <path d="M47 48V46C47 45.4 47.4 45 48 45H51C51.6 45 52 45.4 52 46V48" stroke="#78350F" stroke-width="1.5"/>
+                                    </svg>
+                                </div>
+                            `;
+                        } else {
+                            const item = PATH_SEQUENCE[pathIdx];
+                            tile.innerHTML = `
+                                <span class="leading-none">${item.icon}</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider mt-1 ${isGoal ? 'text-amber-800' : 'text-slate-400'}">${item.label}</span>
+                            `;
+                        }
+                    } else {
+                        // Decorative wall tile
+                        tile.className = 'tile tile-wall';
+                        tile.innerHTML = `<span class="text-xl opacity-75">${WALL_DECOR[`${r},${c}`] || '✨'}</span>`;
+                        tile.onclick = () => bumpBoard('Oops! Follow the glowing path ✨');
+                    }
+
+                    board.appendChild(tile);
+                }
+            }
+
+            updateProgressUI();
+        }
+
+        // Update progress bar dots & counter
+        function updateProgressUI() {
+            const dots = document.getElementById('step-dots').children;
+            const counter = document.getElementById('step-counter');
+            counter.textContent = `${currentStepIndex} / 4`;
+
+            for (let i = 0; i < dots.length; i++) {
+                if (i <= currentStepIndex) {
+                    dots[i].className = 'w-3 h-3 rounded-full bg-rose-500 scale-110 transition-all';
+                } else if (i === 4) {
+                    dots[i].className = 'w-2.5 h-2.5 rounded-full bg-amber-300 transition-all';
+                } else {
+                    dots[i].className = 'w-2.5 h-2.5 rounded-full bg-slate-200 transition-all';
+                }
+            }
+        }
+
+        // Visual bump feedback on wrong direction
+        function bumpBoard(msg) {
+            const board = document.getElementById('maze-board');
+            board.classList.remove('shake-bump');
+            void board.offsetWidth; // trigger reflow
+            board.classList.add('shake-bump');
+            if (msg) showToast(msg);
+        }
+
+        // Handle directional step movement
+        function handleMove(dr, dc) {
+            if (isTransitioning || currentStepIndex >= PATH_SEQUENCE.length - 1) return;
+
+            const current = PATH_SEQUENCE[currentStepIndex];
+            const targetR = current.r + dr;
+            const targetC = current.c + dc;
+
+            // Out of bounds
+            if (targetR < 0 || targetR >= GRID_SIZE || targetC < 0 || targetC >= GRID_SIZE) {
+                bumpBoard('Stay on the path to your office! 💼');
+                return;
+            }
+
+            const next = PATH_SEQUENCE[currentStepIndex + 1];
+            const prev = currentStepIndex > 0 ? PATH_SEQUENCE[currentStepIndex - 1] : null;
+
+            if (next && targetR === next.r && targetC === next.c) {
+                currentStepIndex++;
+                renderBoard();
+
+                // Check if reached the Office Goal (Step 4)
+                if (currentStepIndex === PATH_SEQUENCE.length - 1) {
+                    isTransitioning = true;
+                    setTimeout(() => {
+                        triggerWinCelebration();
+                    }, 420);
+                }
+            } else if (prev && targetR === prev.r && targetC === prev.c) {
+                currentStepIndex--;
+                renderBoard();
+            } else {
+                bumpBoard('Follow the glowing path to your office! ✨');
+            }
+        }
+
+        // Switch active screen helper
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            const target = document.getElementById(screenId);
+            if (target) target.classList.add('active');
+        }
+
+        // Trigger confetti & open Congratulations Screen
+        function triggerWinCelebration() {
+            switchScreen('screen-win');
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 80,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#F43F5E', '#F59E0B', '#FDE68A', '#FB7185']
+                });
+            }
+        }
+
+        // Navigate to the Romantic Surprise Screen
+        function showSurpriseScreen() {
+            switchScreen('screen-surprise');
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 60,
+                    spread: 65,
+                    origin: { y: 0.65 },
+                    colors: ['#F43F5E', '#FDA4AF', '#FBBF24']
+                });
+            }
+        }
+
+        // Reset game to start over
+        function resetGame() {
+            currentStepIndex = 0;
+            isTransitioning = false;
+            switchScreen('screen-game');
+            renderBoard();
+        }
+
+        // Share link on WhatsApp
+        function shareOnWhatsApp() {
+            const shareUrl = window.location.href;
+            const text = encodeURIComponent(`A little Day 1 surprise for you! ✨💼 Play here: ${shareUrl}`);
+            window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+        }
+
+        // Graceful Fallback & Multi-Path Photo Loader for IMG-20251107-WA0020.jpg
+        const PHOTO_CANDIDATES = [
+            './IMG-20251107-WA0020.jpg',
+            'IMG-20251107-WA0020.jpg',
+            './IMG-20251107-WA0020_2.jpg',
+            'IMG-20251107-WA0020_2.jpg'
+        ];
+        let photoCandidateIndex = 0;
+
+        function activateSvgFallback() {
+            const imgEl = document.getElementById('couple-img');
+            const fallbackEl = document.getElementById('couple-svg-fallback');
+            if (imgEl) imgEl.classList.add('hidden');
+            if (fallbackEl) {
+                fallbackEl.classList.remove('hidden');
+                fallbackEl.classList.add('flex');
+            }
+        }
+
+        function initPhotoLoader() {
+            const imgEl = document.getElementById('couple-img');
+            if (!imgEl) return;
+
+            imgEl.onload = () => {
+                const fallbackEl = document.getElementById('couple-svg-fallback');
+                imgEl.classList.remove('hidden');
+                if (fallbackEl) {
+                    fallbackEl.classList.add('hidden');
+                    fallbackEl.classList.remove('flex');
+                }
+            };
+
+            imgEl.onerror = () => {
+                photoCandidateIndex++;
+                if (photoCandidateIndex < PHOTO_CANDIDATES.length) {
+                    imgEl.src = PHOTO_CANDIDATES[photoCandidateIndex];
+                } else {
+                    activateSvgFallback();
+                }
+            };
+
+            imgEl.src = PHOTO_CANDIDATES[0];
+        }
+
+        // Keyboard Arrow Support
+        document.addEventListener('keydown', (e) => {
+            if (!document.getElementById('screen-game').classList.contains('active')) return;
+            if (e.key === 'ArrowUp') { e.preventDefault(); handleMove(-1, 0); }
+            if (e.key === 'ArrowDown') { e.preventDefault(); handleMove(1, 0); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); handleMove(0, -1); }
+            if (e.key === 'ArrowRight') { e.preventDefault(); handleMove(0, 1); }
+        });
+
+        // Touch Swipe Support on the Maze Board
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const mazeEl = document.getElementById('maze-board');
+
+        mazeEl.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
+
+        mazeEl.addEventListener('touchend', (e) => {
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            const dy = e.changedTouches[0].screenY - touchStartY;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; // ignore tiny taps
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                handleMove(0, dx > 0 ? 1 : -1);
+            } else {
+                handleMove(dy > 0 ? 1 : -1, 0);
+            }
+        }, { passive: true });
+
+        // Initialize on Load
+        window.onload = () => {
+            initAmbientParticles();
+            initPhotoLoader();
+            renderBoard();
+        };
+    </script>
+</body>
+</html>
